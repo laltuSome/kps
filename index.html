@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Management System</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        
+        .tabs { display: flex; cursor: pointer; margin-bottom: 20px; border-bottom: 2px solid #ddd; }
+        .tab { flex: 1; text-align: center; padding: 15px; font-weight: bold; background: #eee; transition: 0.3s; }
+        .tab.active { background: #1a73e8; color: white; border-bottom: 2px solid #000; }
+
+        .section { display: none; }
+        .section.active { display: block; }
+
+        h2 { color: #1a73e8; text-align: center; }
+        .admin-bar { background: #333; color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .form-box { background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ddd; }
+        .input-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+        input, select { padding: 10px; border: 1px solid #ccc; border-radius: 5px; flex: 1; min-width: 120px; }
+        
+        button { padding: 10px 20px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; }
+        .btn-add { background: #1a73e8; color: white; }
+        .btn-login { background: #4caf50; color: white; }
+        .btn-danger { background: #ff4444; color: white; font-size: 12px; }
+        .btn-edit { background: #ffbb33; color: white; font-size: 12px; margin-right: 5px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; overflow-x: auto;  }
+        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
+        th { background: #f2f2f2; width: 25%; }
+        .cat-tag { background: #e1f5fe; color: #01579b; padding: 3px 8px; border-radius: 12px; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="admin-bar">
+        <div id="login-form">
+            <input type="password" id="adminPass" placeholder="Admin Pass" style="width: 150px; flex: none;">
+            <button class="btn-login" onclick="login()">Admin Login</button>
+        </div>
+        <div id="admin-status" style="display:none;">
+            <span>🔓 Admin Mode Active</span>
+            <button class="btn-danger" onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" onclick="openTab(event, 'drawing-sec')">🎨 Drawing Competition</div>
+        <div class="tab" onclick="openTab(event, 'perform-sec')">🎭 Cultural Performance</div>
+    </div>
+
+    <!-- DRAWING SECTION -->
+    <div id="drawing-sec" class="section active">
+        <h2>Drawing Competition Registration</h2>
+        <div class="form-box">
+            <div class="input-row">
+                <input type="text" id="d-name" placeholder="Child's Name">
+                <input type="date" id="d-dob" title="Date of Birth">
+                <input type="tel" id="d-phone" placeholder="Phone Number" maxlength="10">
+                <button class="btn-add" onclick="addData('drawing')">Add Entry</button>
+            </div>
+        </div>
+        <table>
+            <thead style="width:100%;">
+                <tr>
+                    <th>Name</th>
+                    <th>DOB</th>
+                    <th>Phone</th>
+                    <th class="admin-only" style="display:none;">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="drawing-table"></tbody>
+        </table>
+    </div>
+
+    <!-- PERFORMANCE SECTION -->
+    <div id="perform-sec" class="section">
+        <h2>Performance Registration</h2>
+        <div class="form-box">
+            <div class="input-row">
+                <input type="text" id="p-name" placeholder="Child's Name">
+                <input type="date" id="p-dob" title="Date of Birth">
+                <input type="tel" id="p-phone" placeholder="Phone Number" maxlength="10">
+                <select id="p-cat">
+                    <option value="Dance">Dance</option>
+                    <option value="Song">Song</option>
+                    <option value="Kobita">Kobita</option>
+                    <option value="Abriti">Abriti</option>
+                </select>
+                <button class="btn-add" onclick="addData('perform')">Add Entry</button>
+            </div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>DOB</th>
+                    <th>Phone</th>
+                    <th>Category</th>
+                    <th class="admin-only" style="display:none;">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="perform-table"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let drawingList = JSON.parse(localStorage.getItem('drawingData')) || [];
+    let performList = JSON.parse(localStorage.getItem('performData')) || [];
+    let isAdmin = false;
+
+    function openTab(evt, sectionId) {
+        let sections = document.querySelectorAll(".section");
+        let tabs = document.querySelectorAll(".tab");
+        sections.forEach(s => s.classList.remove("active"));
+        tabs.forEach(t => t.classList.remove("active"));
+        document.getElementById(sectionId).classList.add("active");
+        evt.currentTarget.classList.add("active");
+    }
+
+    function renderTables() {
+        const dTable = document.getElementById('drawing-table');
+        const pTable = document.getElementById('perform-table');
+        const adminCols = document.querySelectorAll('.admin-only');
+
+        adminCols.forEach(col => col.style.display = isAdmin ? 'table-cell' : 'none');
+
+        dTable.innerHTML = "";
+        drawingList.forEach((item, index) => {
+            dTable.innerHTML += `<tr>
+                <td>${item.name}</td>
+                <td>${item.dob}</td>
+                <td>${item.phone}</td>
+                ${isAdmin ? `<td>
+                    <button class="btn-edit" onclick="editItem('drawing', ${index})">Edit</button>
+                    <button class="btn-danger" onclick="deleteItem('drawing', ${index})">Del</button>
+                </td>` : ''}
+            </tr>`;
+        });
+
+        pTable.innerHTML = "";
+        performList.forEach((item, index) => {
+            pTable.innerHTML += `<tr>
+                <td>${item.name}</td>
+                <td>${item.dob}</td>
+                <td>${item.phone}</td>
+                <td><span class="cat-tag">${item.category}</span></td>
+                ${isAdmin ? `<td>
+                    <button class="btn-edit" onclick="editItem('perform', ${index})">Edit</button>
+                    <button class="btn-danger" onclick="deleteItem('perform', ${index})">Del</button>
+                </td>` : ''}
+            </tr>`;
+        });
+    }
+
+    function addData(type) {
+        if(type === 'drawing') {
+            const name = document.getElementById('d-name').value;
+            const dob = document.getElementById('d-dob').value;
+            const phone = document.getElementById('d-phone').value;
+            if(name && dob && phone) {
+                drawingList.push({ name, dob, phone });
+                localStorage.setItem('drawingData', JSON.stringify(drawingList));
+                document.getElementById('d-name').value = '';
+                document.getElementById('d-dob').value = '';
+                document.getElementById('d-phone').value = '';
+            } else { alert("Name, DOB, r Phone Number—shob-i dite hobe!"); }
+        } else {
+            const name = document.getElementById('p-name').value;
+            const dob = document.getElementById('p-dob').value;
+            const phone = document.getElementById('p-phone').value;
+            const category = document.getElementById('p-cat').value;
+            if(name && dob && phone) {
+                performList.push({ name, dob, phone, category });
+                localStorage.setItem('performData', JSON.stringify(performList));
+                document.getElementById('p-name').value = '';
+                document.getElementById('p-dob').value = '';
+                document.getElementById('p-phone').value = '';
+            } else { alert("Shob gulo details fill up koro!"); }
+        }
+        renderTables();
+    }
+
+    function login() {
+        if(document.getElementById('adminPass').value === "kkr") {
+            isAdmin = true;
+            document.getElementById('login-form').style.display = 'none';
+            document.getElementById('admin-status').style.display = 'block';
+            renderTables();
+        } else { alert("Wrong Password!"); }
+    }
+
+    function logout() {
+        isAdmin = false;
+        document.getElementById('login-form').style.display = 'block';
+        document.getElementById('admin-status').style.display = 'none';
+        renderTables();
+    }
+
+    function deleteItem(type, index) {
+        if(!confirm("Eti delete korte chao?")) return;
+        if(type === 'drawing') drawingList.splice(index, 1);
+        else performList.splice(index, 1);
+        saveAll();
+    }
+
+    function editItem(type, index) {
+        let list = type === 'drawing' ? drawingList : performList;
+        let newPhone = prompt("Edit Phone Number:", list[index].phone);
+        if(newPhone) {
+            list[index].phone = newPhone;
+            saveAll();
+        }
+    }
+
+    function saveAll() {
+        localStorage.setItem('drawingData', JSON.stringify(drawingList));
+        localStorage.setItem('performData', JSON.stringify(performList));
+        renderTables();
+    }
+
+    renderTables();
+</script>
+</body>
+</html>
